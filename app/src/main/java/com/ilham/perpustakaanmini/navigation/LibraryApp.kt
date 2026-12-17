@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -45,29 +46,30 @@ fun LibraryApp(
     libraryViewModel: LibraryViewModel = viewModel()
 ) {
 
-    // Mengambil state dari ViewModel
     val state by libraryViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Controller navigasi
     val navController = rememberNavController()
 
-    val backStackEntry by navController
-        .currentBackStackEntryAsState()
+    val backStackEntry by
+    navController.currentBackStackEntryAsState()
 
-    val currentRoute = backStackEntry
-        ?.destination?.route
+    val currentRoute =
+        backStackEntry?.destination?.route
 
-    // Fungsi berpindah halaman
+    // Fungsi navigasi bottom navigation
     fun navigateToTab(route: String) {
 
         navController.navigate(route) {
 
-            popUpTo(HOME) {
-                inclusive = false
+            popUpTo(
+                navController.graph.findStartDestination().id
+            ) {
+                saveState = true
             }
 
             launchSingleTop = true
+            restoreState = true
         }
     }
 
@@ -75,7 +77,6 @@ fun LibraryApp(
 
         bottomBar = {
 
-            // Bottom Navigation tidak muncul di Detail
             if (mainTabs.any {
                     it.route == currentRoute
                 }
@@ -86,7 +87,6 @@ fun LibraryApp(
                     mainTabs.forEach { tab ->
 
                         NavigationBarItem(
-
                             selected = currentRoute == tab.route,
 
                             onClick = {
@@ -109,23 +109,15 @@ fun LibraryApp(
     ) { innerPadding ->
 
         NavHost(
-
             navController = navController,
-
             startDestination = HOME,
-
             modifier = Modifier.padding(innerPadding)
-
         ) {
 
-            // =================================
-            // HALAMAN BERANDA
-            // =================================
-
+            // Halaman Beranda
             composable(HOME) {
 
                 HomeScreen(
-
                     totalBooks = state.books.size,
 
                     totalFavorites =
@@ -141,10 +133,7 @@ fun LibraryApp(
                 )
             }
 
-            // =================================
-            // HALAMAN KATALOG
-            // =================================
-
+            // Halaman Katalog
             composable(CATALOG) {
 
                 BookListScreen(
@@ -155,26 +144,26 @@ fun LibraryApp(
 
                     favoriteIds = state.favoriteIds,
 
-                    onQueryChange = {
-                        libraryViewModel.updateSearchQuery(it)
-                    },
+                    // Status filter H2
+                    onlyAvailable = state.onlyAvailable,
+
+                    onQueryChange =
+                        libraryViewModel::updateSearchQuery,
 
                     onBookClick = { id ->
-
                         navController.navigate("detail/$id")
                     },
 
-                    onToggleFavorite = { id ->
+                    onToggleFavorite =
+                        libraryViewModel::toggleFavorite,
 
-                        libraryViewModel.toggleFavorite(id)
-                    }
+                    // Menghubungkan Checkbox dengan ViewModel
+                    onToggleAvailableFilter =
+                        libraryViewModel::toggleAvailableFilter
                 )
             }
 
-            // =================================
-            // HALAMAN FAVORIT
-            // =================================
-
+            // Halaman Favorit
             composable(FAVORITES) {
 
                 FavoritesScreen(
@@ -182,27 +171,19 @@ fun LibraryApp(
                     favoriteBooks = state.favoriteBooks,
 
                     onBookClick = { id ->
-
                         navController.navigate("detail/$id")
                     },
 
-                    onRemoveFavorite = { id ->
-
-                        libraryViewModel.toggleFavorite(id)
-                    }
+                    onRemoveFavorite =
+                        libraryViewModel::toggleFavorite
                 )
             }
 
-            // =================================
-            // HALAMAN DETAIL BUKU
-            // =================================
-
+            // Halaman Detail Buku
             composable(
-
                 route = DETAIL,
 
                 arguments = listOf(
-
                     navArgument("bookId") {
                         type = NavType.StringType
                     }
@@ -210,11 +191,13 @@ fun LibraryApp(
 
             ) { entry ->
 
-                val id = entry.arguments
-                    ?.getString("bookId")
+                val id =
+                    entry.arguments?.getString("bookId")
 
-                val book = state.books
-                    .firstOrNull { it.id == id }
+                val book =
+                    state.books.firstOrNull {
+                        it.id == id
+                    }
 
                 BookDetailScreen(
 
@@ -225,14 +208,11 @@ fun LibraryApp(
                                 book.id in state.favoriteIds,
 
                     onBack = {
-
                         navController.popBackStack()
                     },
 
-                    onToggleFavorite = { bookId ->
-
-                        libraryViewModel.toggleFavorite(bookId)
-                    }
+                    onToggleFavorite =
+                        libraryViewModel::toggleFavorite
                 )
             }
         }
